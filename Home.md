@@ -1,5 +1,7 @@
 <p align="center">
-  <img src="[assets/header-debian-gaming.png](https://github.com/Sandler73/Debian-Gaming-Setup-Project/blob/main/assets/header-debian-gaming.png)" alt="Debian Gaming Setup Project" width="50%" />
+  <img src="https://raw.githubusercontent.com/Sandler73/Debian-Gaming-Setup-Project/main/assets/header-debian-gaming.png" 
+       alt="Debian Gaming Setup Project" 
+       width="50%" />
 </p>
 
 
