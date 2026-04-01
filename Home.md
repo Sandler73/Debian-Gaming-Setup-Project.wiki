@@ -16,7 +16,7 @@ Welcome to the wiki for the **Debian Gaming Setup Script** — an open-source, s
 | **Version** | 3.5.0 |
 | **Language** | Python 3.12+ (zero external dependencies) |
 | **License** | [MIT](https://github.com/Sandler73/Debian-Gaming-Setup-Project/blob/main/LICENSE) |
-| **Script size** | ~5,800 lines |
+| **Script size** | 5,796 lines |
 | **Test suite** | 136 tests (100% critical method coverage) |
 | **CI/CD** | 7 jobs, 43 steps |
 | **Supported distros** | 10+ (Ubuntu, Debian, Mint, Pop!_OS, Zorin, Kali, and more) |
