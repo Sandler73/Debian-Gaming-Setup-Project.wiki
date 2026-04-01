@@ -1,173 +1,355 @@
 # Usage Guide
 
-Complete reference for all features and operating modes of the Debian Gaming Setup Script.
+Complete reference for every execution mode, CLI flag, combination, and automation pattern.
 
-## Operating Modes
+## Table of Contents
 
-### Interactive Mode (Default)
+- [Execution Modes](#execution-modes)
+- [Interactive Mode](#interactive-mode)
+- [Automated Mode](#automated-mode)
+- [Dry-Run Mode](#dry-run-mode)
+- [Preset Mode](#preset-mode)
+- [Maintenance Modes](#maintenance-modes)
+- [CLI Flag Reference](#cli-flag-reference)
+- [Flag Combinations](#flag-combinations)
+- [Usage Examples by Scenario](#usage-examples-by-scenario)
+- [Exit Codes](#exit-codes)
+- [Combining Flags and Presets](#combining-flags-and-presets)
+- [Scripting and Automation](#scripting-and-automation)
 
-Run with no arguments to use the guided interactive installer:
+---
+
+## Execution Modes
+
+The script operates in one of five modes depending on flags:
+
+| Mode | Trigger | Description |
+|:---|:---|:---|
+| **Interactive** | No install flags | Prompts for each component |
+| **Automated** | Install flags + `-y` | Installs specified components, no prompts |
+| **Dry-run** | `--dry-run` | Previews without executing |
+| **Preset** | `--preset <name>` | Pre-configured component sets |
+| **Maintenance** | `--update`, `--rollback`, `--uninstall`, `--self-update` | System maintenance operations |
+
+---
+
+## Interactive Mode
+
+When no install flags are specified, the script enters interactive mode and prompts for each component:
 
 ```bash
 sudo python3 debian_gaming_setup.py
 ```
 
-The script detects your system, GPU, and VM status, then prompts for each component. Answer `y` or `n` at each step.
+The interactive flow:
 
-### Targeted Mode
+1. System validation and detection complete automatically
+2. GPU driver installation is prompted based on detected hardware
+3. Each component category is offered with version information
+4. You answer `y` or `n` for each prompt
+5. Post-install verification runs automatically
 
-Specify exactly what to install via CLI flags:
+Every prompt shows:
+- Whether the component is already installed
+- Current installed version (APT or Flatpak)
+- Available version from repositories
+- Whether an update is available
+
+---
+
+## Automated Mode
+
+Specify exactly what to install and auto-confirm:
 
 ```bash
-sudo python3 debian_gaming_setup.py --nvidia --steam --lutris --mangohud
+sudo python3 debian_gaming_setup.py --steam --nvidia --gamemode --mangohud -y
 ```
 
-Only the specified components are installed — no prompts for unspecified items.
+The `-y` (or `--yes`) flag auto-confirms all prompts. Only the specified components are installed.
 
-### Preset Mode
+### All-Platforms Shortcut
 
-Apply a predefined configuration:
+Install all gaming platforms at once:
 
 ```bash
-sudo python3 debian_gaming_setup.py --preset standard -y
+sudo python3 debian_gaming_setup.py --all-platforms -y
 ```
 
-See [Configuration Reference](Configuration-Reference) for preset details.
+This activates: `--steam`, `--lutris`, `--heroic`, `--protonup`.
 
-### Dry Run Mode
+---
 
-Preview what would happen without making any changes:
+## Dry-Run Mode
+
+Preview all operations without executing:
 
 ```bash
 sudo python3 debian_gaming_setup.py --preset complete --dry-run
 ```
 
-All actions are logged with `[DRY RUN]` prefix. No packages are installed, no files are created.
+In dry-run mode:
+- All `run_command()` calls log the command but skip execution
+- All `confirm()` prompts return `True` automatically
+- No files are written, no packages installed, no repos added
+- Checksum verification is skipped (file doesn't exist since wget didn't run)
+- The full execution path is displayed for review
 
-### Update Mode
+---
 
-Update all previously installed gaming components:
+## Preset Mode
+
+Four presets provide common configurations:
+
+```bash
+# Minimal: GPU + Steam + essentials
+sudo python3 debian_gaming_setup.py --preset minimal -y
+
+# Standard: Gaming essentials (most users)
+sudo python3 debian_gaming_setup.py --preset standard -y
+
+# Complete: Everything
+sudo python3 debian_gaming_setup.py --preset complete -y
+
+# Streaming: Stream-focused
+sudo python3 debian_gaming_setup.py --preset streaming -y
+```
+
+See [Configuration Reference](Configuration-Reference#presets) for the full preset component matrix.
+
+---
+
+## Maintenance Modes
+
+### Update All Components
 
 ```bash
 sudo python3 debian_gaming_setup.py --update
 ```
 
-Checks APT packages, Flatpak apps, and GE-Proton for available updates.
+Checks and updates: APT packages, Flatpak applications, GE-Proton versions. Only updates components that were previously installed.
 
-### Self-Update Mode
-
-Check for newer versions of the script itself:
+### Rollback Last Session
 
 ```bash
-sudo python3 debian_gaming_setup.py --self-update
-```
-
-Downloads, validates (py_compile), backs up the current version, and replaces.
-
-### Rollback Mode
-
-Reverse all changes from the last installation:
-
-```bash
-# Preview what would be undone
+# Preview
 sudo python3 debian_gaming_setup.py --rollback --dry-run
 
-# Execute rollback
+# Execute
 sudo python3 debian_gaming_setup.py --rollback
 ```
 
-The rollback engine processes actions in LIFO order (repos removed before packages that came from them).
+Processes actions in LIFO order: removes packages, restores files, cleans repos.
 
-### Uninstall Mode
-
-For complete removal of all gaming components (not just the last session):
+### Full Uninstall
 
 ```bash
 sudo python3 debian_gaming_setup.py --uninstall
 ```
 
-The uninstall mode scans for all known gaming components (APT packages, Flatpak apps, GE-Proton versions, config files), displays a categorized inventory with versions, then removes in reverse dependency order after confirmation. This differs from `--rollback` which only undoes the most recent session.
+Scans the entire system for all known gaming components (regardless of when they were installed), displays a categorized inventory, and removes them in reverse dependency order.
 
-## Installation Workflow
-
-When running a full installation, the script executes in this order:
-
-1. **System Detection** — OS, GPU, VM, desktop environment, codename resolution
-2. **Pre-Checks** — Disk space, RAM, architecture, network, dpkg lock
-3. **System Update** — `apt-get update && upgrade`
-4. **32-bit Support** — Enables `i386` architecture if needed
-5. **Essential Packages** — Core dependencies for gaming
-6. **GPU Drivers** — NVIDIA, AMD, or Intel (auto-detected or specified)
-7. **VM Tools** — Guest tools for VMware, VirtualBox, KVM, Hyper-V, Xen
-8. **Codecs** — Multimedia codecs (ubuntu-restricted-extras equivalent)
-9. **Gaming Platforms** — Steam, Lutris, Heroic, ProtonUp-Qt, SOBER, Waydroid
-10. **Wine & Proton** — Wine staging, GE-Proton with checksum verification
-11. **Performance Tools** — GameMode, MangoHud, Goverlay, vkBasalt, GWE
-12. **System Optimizations** — sysctl tuning, vm.max_map_count
-13. **Performance Launcher** — Generates `~/launch-game.sh`
-14. **Health Check** — Verifies all installed components
-15. **Summary** — Shows what was installed and next steps
-
-## The Performance Launcher
-
-The script generates `~/launch-game.sh`, a 250-line bash wrapper that:
-
-- Detects and enables GameMode (if library is available)
-- Enables MangoHud via `MANGOHUD=1` environment variable
-- Sets CPU governor to "performance" for the game session
-- Restores CPU governor on exit
-- Resolves Flatpak apps automatically (Lutris, Heroic, Discord)
-- Provides `--help` documentation
-
-### Usage
+### Self-Update
 
 ```bash
-~/launch-game.sh steam              # Launch Steam with optimizations
-~/launch-game.sh lutris             # Auto-resolves to Flatpak if needed
-~/launch-game.sh heroic             # Auto-resolves to Flatpak if needed
-~/launch-game.sh /path/to/game      # Any executable
-~/launch-game.sh --help             # Show documentation
+sudo python3 debian_gaming_setup.py --self-update
 ```
 
-### Steam Launch Options
+Queries the GitHub API for newer versions, downloads the new script, validates with `py_compile`, creates a backup, and atomically replaces via `os.replace()`.
 
-For per-game configuration in Steam, use Launch Options:
-
-```
-MANGOHUD=1 gamemoderun %command%
-```
-
-See [LAUNCHER_GUIDE.md](https://github.com/Sandler73/Debian-Gaming-Setup-Project/blob/main/docs/LAUNCHER_GUIDE.md) for the complete launcher documentation.
-
-## System Requirements
-
-| Requirement | Minimum | Recommended |
-|------------|---------|-------------|
-| Distribution | Any Debian-based | Ubuntu 24.04 LTS |
-| Python | 3.12+ | 3.12+ |
-| Disk Space | 5 GB free | 10+ GB free |
-| RAM | 2 GB | 4+ GB |
-| Architecture | x86_64 | x86_64 |
-| Network | Required | Required |
-| Privileges | Root/sudo | Root/sudo |
-
-Verify your system:
+### Check Requirements Only
 
 ```bash
 sudo python3 debian_gaming_setup.py --check-requirements
 ```
 
-## Supported Distributions
+Validates system requirements without installing anything.
 
-Tested and supported through the dynamic codename resolution chain:
+### Cleanup
 
-- Ubuntu 20.04, 22.04, 24.04
-- Linux Mint 20.x, 21.x, 22.x (including LMDE)
-- Pop!_OS 22.04, 24.04
-- Debian 11 (Bullseye), 12 (Bookworm)
-- Kali Linux (rolling)
-- Elementary OS
-- Zorin OS
-- KDE neon
+```bash
+sudo python3 debian_gaming_setup.py --cleanup
+```
 
-Other Debian derivatives should work via the ID_LIKE fallback chain.
+Cleans APT package cache, removes orphaned packages, fixes broken repos.
+
+---
+
+## CLI Flag Reference
+
+All 45 flags organized by category. See [Configuration Reference](Configuration-Reference) for full details.
+
+### Quick Reference Table
+
+```
+GENERAL:        --dry-run  --yes/-y  --verbose  --skip-update  --no-backup
+GPU/DRIVERS:    --nvidia  --amd  --intel  --vm-tools
+PLATFORMS:      --steam  --lutris  --heroic  --protonup  --sober  --waydroid  --all-platforms
+COMPATIBILITY:  --wine  --winetricks  --ge-proton  --dxvk  --vkd3d
+PERFORMANCE:    --gamemode  --mangohud  --goverlay  --gwe  --vkbasalt  --reshade  --optimize  --launcher
+COMMUNICATION:  --discord  --obs  --mumble  --teamspeak  --controllers  --mod-managers
+SYSTEM:         --essential  --codecs  --custom-kernel
+MAINTENANCE:    --update  --rollback  --uninstall  --self-update  --check-requirements  --cleanup
+PRESETS:        --preset minimal|standard|complete|streaming
+```
+
+---
+
+## Flag Combinations
+
+### NVIDIA Gaming PC (Maximum)
+
+```bash
+sudo python3 debian_gaming_setup.py -y \
+    --nvidia --all-platforms --sober --wine --ge-proton \
+    --gamemode --mangohud --gwe --vkbasalt \
+    --discord --obs --mod-managers --controllers \
+    --essential --codecs --optimize --launcher
+```
+
+### AMD Gaming PC
+
+```bash
+sudo python3 debian_gaming_setup.py -y \
+    --amd --all-platforms --wine --ge-proton \
+    --gamemode --mangohud --vkbasalt \
+    --discord --controllers --essential --codecs --optimize
+```
+
+### Intel Laptop (Battery-Conscious)
+
+```bash
+sudo python3 debian_gaming_setup.py -y \
+    --intel --steam --lutris --wine \
+    --gamemode --essential --codecs
+```
+
+### VM Guest (VirtualBox)
+
+```bash
+sudo python3 debian_gaming_setup.py -y \
+    --vm-tools --steam --essential
+```
+
+### Retro Gaming (Wine Focus)
+
+```bash
+sudo python3 debian_gaming_setup.py -y \
+    --wine --winetricks --ge-proton --dxvk --vkd3d \
+    --lutris --essential --codecs
+```
+
+### Communication Only
+
+```bash
+sudo python3 debian_gaming_setup.py -y \
+    --discord --obs --mumble
+```
+
+---
+
+## Usage Examples by Scenario
+
+### "I just want to play Steam games"
+
+```bash
+sudo python3 debian_gaming_setup.py --preset minimal -y
+sudo reboot
+steam
+```
+
+### "I want the best gaming setup possible"
+
+```bash
+sudo python3 debian_gaming_setup.py --preset complete -y
+sudo reboot
+~/launch-game.sh steam
+```
+
+### "I want to test before I commit"
+
+```bash
+sudo python3 debian_gaming_setup.py --preset standard --dry-run
+# Review output, then:
+sudo python3 debian_gaming_setup.py --preset standard -y
+```
+
+### "I need to undo what I just did"
+
+```bash
+sudo python3 debian_gaming_setup.py --rollback --dry-run
+# If it looks right:
+sudo python3 debian_gaming_setup.py --rollback
+```
+
+### "I want to remove everything gaming-related"
+
+```bash
+sudo python3 debian_gaming_setup.py --uninstall
+```
+
+### "I want to update all my gaming software"
+
+```bash
+sudo python3 debian_gaming_setup.py --update
+```
+
+### "I want to add Heroic to my existing setup"
+
+```bash
+sudo python3 debian_gaming_setup.py --heroic -y
+```
+
+---
+
+## Exit Codes
+
+| Code | Meaning |
+|:---|:---|
+| `0` | Success |
+| `1` | Error (check logs) |
+| `130` | Interrupted by user (Ctrl+C) |
+
+---
+
+## Combining Flags and Presets
+
+Presets set a base configuration. Individual flags can extend it:
+
+```bash
+# Standard preset + add Discord and OBS
+sudo python3 debian_gaming_setup.py --preset standard --discord --obs -y
+
+# Minimal preset + add Wine and GE-Proton
+sudo python3 debian_gaming_setup.py --preset minimal --wine --ge-proton -y
+```
+
+Individual flags always take effect in addition to the preset.
+
+---
+
+## Scripting and Automation
+
+### Non-Interactive Automation
+
+```bash
+#!/bin/bash
+sudo python3 debian_gaming_setup.py --preset standard -y 2>&1 | tee gaming_setup_output.log
+echo "Exit code: $?"
+```
+
+### Conditional Installation
+
+```bash
+#!/bin/bash
+# Only install if not already present
+if ! command -v steam &>/dev/null; then
+    sudo python3 debian_gaming_setup.py --steam -y
+fi
+```
+
+### Scheduled Updates
+
+```bash
+# crontab: weekly gaming component update
+0 3 * * 0 sudo python3 /path/to/debian_gaming_setup.py --update 2>&1 >> /var/log/gaming_update.log
+```
