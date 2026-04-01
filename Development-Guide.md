@@ -1,153 +1,286 @@
 # Development Guide
 
-Guide for developers who want to contribute to, test, or modify the Debian Gaming Setup Script.
+This guide covers everything developers need to contribute to the Debian Gaming Setup Script: code standards, testing, CI/CD pipeline, release process, and governance rules.
 
-## Development Setup
+## Table of Contents
 
-### Prerequisites
+- [Development Environment](#development-environment)
+- [Code Standards](#code-standards)
+- [Testing](#testing)
+- [CI/CD Pipeline](#cicd-pipeline)
+- [Pre-Commit Hooks](#pre-commit-hooks)
+- [Governance Rules](#governance-rules)
+- [Release Process](#release-process)
+- [Anti-Hallucination Checks](#anti-hallucination-checks)
 
-- Python 3.12+
-- pytest and pytest-cov
-- Git
+---
 
-### Clone and Setup
+## Development Environment
+
+### Setup
 
 ```bash
 git clone https://github.com/Sandler73/Debian-Gaming-Setup-Project.git
 cd Debian-Gaming-Setup-Project
-pip install pytest pytest-cov
+make install-dev       # pytest, pytest-cov, pre-commit
+make install-all-dev   # + Bandit security scanner
+make check             # Verify everything works
 ```
 
-### Install Pre-commit Hooks
+### Required Tools
+
+| Tool | Version | Purpose |
+|:---|:---|:---|
+| Python | 3.12+ | StrEnum, slots, walrus, PEP 585/604 |
+| pytest | 7.0+ | Test framework |
+| pytest-cov | 4.0+ | Coverage reporting |
+| pre-commit | 3.0+ | Git hooks |
+| Bandit | 1.7+ | Security scanning (optional) |
+| GNU Make | 4.0+ | Build system (43 targets) |
+
+See [Setup Guide](Setup-Guide) for complete Makefile reference.
+
+---
+
+## Code Standards
+
+### Python 3.12+ Requirements
+
+| Feature | Usage |
+|:---|:---|
+| Type hints | PEP 585 (`list[str]`), PEP 604 (`str \| None`) |
+| Enums | `StrEnum` (not `Enum`) — members are UPPERCASE |
+| Dataclasses | `@dataclass(slots=True)` for data containers |
+| String formatting | f-strings for print, `%`-formatting for `logging.*()` calls |
+| Walrus operator | `:=` for inline assignment where it improves clarity |
+| Imports | Standard library ONLY — zero external dependencies |
+
+### Logging Rules
+
+All logging calls MUST use `%`-formatting for lazy evaluation:
+
+```python
+# CORRECT — string not built if log level filters it
+logging.info("Detected %s GPU: %s", vendor, model)
+
+# WRONG — f-string always builds the string even when filtered
+logging.info(f"Detected {vendor} GPU: {model}")
+```
+
+This applies to single-line AND multiline logging calls. The project has zero f-string logging calls — enforced by CI.
+
+### Naming Conventions
+
+| Element | Convention | Example |
+|:---|:---|:---|
+| Classes | PascalCase | `GamingSetup`, `SystemInfo` |
+| Methods | snake_case | `install_steam`, `detect_gpu` |
+| Private methods | `_` prefix | `_resolve_package_name` |
+| Constants | UPPER_SNAKE | `TIMEOUT_INSTALL`, `MAX_RESPONSE_BYTES` |
+| StrEnum members | UPPERCASE | `GPUVendor.NVIDIA`, `VMType.VMWARE` |
+| CLI flags | `--kebab-case` | `--ge-proton`, `--all-platforms` |
+
+### Security Rules (Non-Negotiable)
+
+| Rule | CWE | Rationale |
+|:---|:---|:---|
+| No `shell=True` in subprocess | CWE-78 | Command injection |
+| No `eval()` or `exec()` in Python | CWE-95 | Code injection |
+| No `eval` in embedded bash | CWE-95 | Code injection |
+| No hardcoded `/tmp/` paths | CWE-377 | Insecure temp files |
+| No bare `except:` | CWE-755 | Catches SystemExit |
+| All `response.read()` bounded | CWE-400 | Resource exhaustion |
+| All `open()` specify `encoding` | — | Text handling consistency |
+| All `os.chown` in try/except | — | May fail on symlinks/permissions |
+
+---
+
+## Testing
+
+### Test Suite Structure (136 tests)
+
+| File | Tests | Coverage |
+|:---|:---:|:---|
+| `test_unit_pure.py` | 42 | Version parser, argparse, Color, Enums, dataclasses, constants |
+| `test_integration.py` | 24 | run_command, package detection, file I/O, confirm, distro family |
+| `test_extended_integration.py` | 46 | Detection, prompts, state, maintenance, safety, install methods |
+| `test_security.py` | 24 | 13 static CWE-mapped checks + 11 host safety runtime tests |
+
+### Running Tests
 
 ```bash
-pip install pre-commit
-pre-commit install
+make test               # All 136 tests (verbose)
+make test-unit          # 42 unit tests
+make test-integration   # 24 integration tests
+make test-security      # 24 security + host safety
+make test-failed        # Re-run only previously failed
+make coverage           # With terminal coverage report
+make coverage-html      # With HTML report
 ```
 
-This installs hooks that run automatically on every commit: py_compile, bash -n, anti-pattern grep, and no-shell-true validation.
+### Writing Tests
 
-## Running Tests
+All tests that touch external systems must mock them:
 
-### Full Suite
+```python
+# CORRECT — mocks prevent real subprocess calls
+with patch.object(mock_setup, "run_command", return_value=(True, "", "")), \
+     patch("shutil.which", return_value=None), \
+     patch.object(mock_setup, "is_package_installed", return_value=True):
+    mock_setup.install_vm_tools("VMware")
 
-```bash
-make check      # Lint + test + security (recommended)
-make test       # Tests only
-pytest tests/ -v --tb=short
+# WRONG — will execute real apt-get on CI runners
+mock_setup.install_vm_tools("VMware")  # No mocks!
 ```
 
-### Specific Categories
+Key principle: **CI runners are real Ubuntu machines** — if you don't mock `shutil.which`, `subprocess.run`, or network calls, they will execute real system commands.
 
-```bash
-make test-unit         # Unit tests (42 tests)
-make test-integration  # Integration tests (24 tests)
-make security          # Security + host safety tests (24 tests)
-```
+### Coverage Target
 
-### With Coverage
+- **Critical method coverage:** 100% (26/26 methods)
+- **Statement coverage:** ~52% (mocked integration tests cover logic, not all branches)
+- New features require tests; new install methods need at minimum a smoke test
 
-```bash
-make test-coverage
-pytest tests/ -v --cov=. --cov-report=term-missing
-```
-
-## Test Architecture
-
-The test suite has 90 tests across 3 modules:
-
-### test_unit_pure.py (42 tests)
-Pure function tests with no external dependencies. Covers `_parse_version`, `parse_arguments`, `Color`, all StrEnums, all dataclasses, constants, and `get_real_user`.
-
-### test_integration.py (24 tests)
-Tests for methods that interact with subprocess and filesystem. All external calls are mocked — no real packages are installed. Covers `run_command`, package detection, Flatpak detection, file I/O (state/manifest), `confirm`, distro detection.
-
-### test_security.py (24 tests)
-Split into two classes:
-- **TestSecurityStatic** (13 tests): AST-based static analysis checking for shell=True, eval/exec, hardcoded secrets, unsafe /tmp paths, unbounded reads, TOCTOU patterns, bare except, hallucinated URLs.
-- **TestHostSafety** (11 tests): Runtime behavior tests for dry-run mode, confirmation requirements, no curl|bash patterns, checksum verification, tempfile usage.
-
-### conftest.py
-Shared fixtures for safe module import. The script has top-level side effects (directory creation, logging setup), so the import process creates real temporary directories and mocks `os.chown`.
+---
 
 ## CI/CD Pipeline
 
-Located at `.github/workflows/ci.yml` with 4 jobs:
+The pipeline has 7 jobs with 43 steps total:
 
-1. **lint** — py_compile, bash -n, anti-pattern grep, no shell=True, no eval/exec
-2. **test** — pytest on Python 3.12 + 3.13 matrix with coverage
-3. **security** — Bandit static analysis + security test suite
-4. **release** — Creates GitHub release on version tag push (requires all other jobs to pass)
-
-### Triggering a Release
-
-```bash
-git tag v3.4.1
-git push origin v3.4.1
+```
+lint ──┬──→ test ────────────┐
+       ├──→ security ────────┤
+       ├──→ performance ─────┼──→ quality-gate ──→ release
+       └──→ docs-check ──────┘
 ```
 
-The CI verifies the tag version matches `SCRIPT_VERSION` before creating the release.
+### Job Details
 
-## Coding Patterns
+| Job | Steps | Gate | Blocks Release? |
+|:---|:---:|:---:|:---:|
+| **lint** | 7 | Required | ✅ |
+| **test** | 4 | Required | ✅ |
+| **security** | 5 | Required | ✅ |
+| **performance** | 5 | Advisory | ⚠️ warns only |
+| **docs-check** | 4 | Advisory | ⚠️ warns only |
+| **quality-gate** | 1 | Aggregator | ✅ |
+| **release** | 4 | On tag | — |
 
-### Adding a New Install Method
+### Lint Checks (7)
 
-1. Add CLI flag to `parse_arguments()` and `InstallationConfig`
-2. Create `install_X(self)` method following the pre-install detection pattern:
-   ```python
-   def install_X(self):
-       if self.is_package_installed("x"):
-           version = self.get_package_version("x")
-           # Report existing, offer reinstall
-       self.run_command(["apt-get", "install", "-y", "x"], "Installing X")
-   ```
-3. Add the call to `run()` in the correct installation phase
-4. Update `sync_function.md` with the new method and its dependencies
-5. Add tests in `test_integration.py`
+1. `py_compile` — Python syntax validation
+2. `bash -n` — Embedded bash script syntax
+3. Anti-pattern grep — 4 known hallucinated strings
+4. `shell=True` — AST-based detection (CWE-78)
+5. `eval/exec` — AST-based detection (CWE-95)
+6. Encoding — All `open()` calls have `encoding` parameter
+7. Imports — No deprecated modules
 
-### Subprocess Safety Rules
+### Performance Thresholds
 
-- **Never** use `shell=True` — always pass commands as lists
-- **Never** use `eval()` or `exec()` in Python code
-- **Always** use `run_command()` wrapper (includes timeout, logging, rollback recording)
-- **Always** use specific exception types, not bare `except:`
+| Metric | Threshold | Action |
+|:---|:---|:---|
+| Script load time | < 5s | Error |
+| Argument parsing | < 50ms/call | Warning |
+| Memory footprint | < 100MB | Error |
+| Test suite speed | < 30s | Warning |
 
-### File Operations Safety
+---
 
-- Use `tempfile.mkdtemp()` for temporary files, never hardcode `/tmp/`
-- Wrap temp file usage in `try/finally` with `shutil.rmtree()`
-- Use `try/except FileNotFoundError` instead of `if os.path.exists: os.remove`
-- Always specify `encoding='utf-8'` in text-mode `open()` calls
-- Use atomic writes (`os.replace()`) for state and manifest files
+## Pre-Commit Hooks
 
-### Version Bumping
+4 hooks run before every commit:
 
-1. Update `SCRIPT_VERSION` constant
-2. Update header banner to match
-3. Add CHANGELOG.md entry
-4. Update `sync_function.md`
-5. Commit and tag: `git tag v{version}`
+```yaml
+- py_compile          # Python syntax
+- bash -n             # Embedded bash syntax
+- anti-patterns       # Hallucination prevention
+- shell-true          # No shell=True
+```
 
-## Governance
+Install: `pre-commit install` (included in `make install-dev`).
 
-All changes follow the workflow: **Plan → Review → Execute → Validate → Record**
+---
 
-Every change must update these 4 tracking files:
-1. `tasks/todo.md` — Active plan
+## Governance Rules
+
+### 4-File Tracking Rule
+
+Every code change must update:
+
+1. `tasks/todo.md` — Active plan (mark items complete)
 2. `tasks/todo_complete.md` — Delivery history
 3. `docs/CHANGELOG.md` — User-facing changelog
-4. `tasks/sync_function.md` — Code cross-reference map
+4. `tasks/sync_function.md` — Code cross-reference (if code changed)
 
-See `tasks/general_reminders.md` for the complete governance framework and `tasks/lessons.md` for anti-patterns to avoid.
+### Verification Checklist
 
-## Mandatory Verification Checklist
+Before every delivery:
 
-Before any delivery, confirm ALL of the following:
+```bash
+make check         # lint + 136 tests + security
+make docs-sync     # Version consistency across all files
+```
 
-- [ ] `python3 -m py_compile debian_gaming_setup.py` passes
-- [ ] `bash -n` passes on extracted launch_game.sh
-- [ ] `grep -E 'TIMEOUT_API0|GPUType|RoyalHighgrass|DadSchoworseorse'` finds nothing
-- [ ] `make check` passes (lint + 90 tests + security)
-- [ ] No removed functionality (unless explicitly instructed)
-- [ ] All 4 tracking files updated
-- [ ] Version number updated if applicable
+### Anti-Hallucination Grep
+
+4 known bad strings are checked in every build:
+
+| Pattern | Origin |
+|:---|:---|
+| `TIMEOUT_API0` | Typo hallucination (should be `TIMEOUT_API`) |
+| `GPUType` | Class name hallucination (should be `GPUVendor`) |
+| `RoyalHighgrass` | Codename hallucination |
+| `DadSchoworseorse` | vkBasalt username hallucination (should be `DadSchoorse`) |
+
+---
+
+## Release Process
+
+### Version Bump
+
+```bash
+make version-bump NEW=3.5.0    # Updates SCRIPT_VERSION + header + all docs
+```
+
+This single command:
+1. Updates `SCRIPT_VERSION` in the script
+2. Updates the header banner and VERSION field
+3. Runs `make docs-sync` to propagate across 11 patterns in all docs/wiki files
+4. Verifies no stale version references remain
+
+### Tagging and Release
+
+```bash
+git tag v3.5.0
+git push origin v3.5.0
+```
+
+The CI/CD pipeline automatically:
+1. Verifies tag matches `SCRIPT_VERSION`
+2. Creates a ZIP archive with all project files
+3. Creates a GitHub Release with auto-generated notes
+4. Attaches the script and archive as release assets
+
+---
+
+## Anti-Hallucination Checks
+
+### What This Means
+
+When Claude generates code, it can sometimes hallucinate:
+- Non-existent variable names, class names, or method names
+- Incorrect GitHub usernames or repository URLs
+- Package names that don't exist
+- Version numbers that were never used
+
+### Prevention Measures
+
+1. **4 known patterns** are grepped in every build (CI + pre-commit + Makefile)
+2. **URL verification** — The CI pipeline checks that `Sandler73/Debian-Gaming-Setup-Project` appears in the script
+3. **Hardcoded secrets scan** — Regex patterns detect accidentally embedded credentials
+4. **Test assertions use dynamic values** — `gaming_module.SCRIPT_VERSION` instead of hardcoded strings
+
+### Lesson: Always Verify External Data
+
+The project maintains `tasks/lessons.md` (360+ lines) documenting every hallucination, false positive, and anti-pattern discovered during development. This file is reviewed at the start of every session.
