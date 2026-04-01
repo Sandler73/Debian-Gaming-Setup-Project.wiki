@@ -1,90 +1,65 @@
 # Contributing
 
-Thank you for your interest in contributing to the Debian Gaming Setup Script! This guide covers everything you need to know.
+Thank you for your interest in contributing to the Debian Gaming Setup Script. This page covers how to contribute, the PR process, code standards, and governance rules.
 
 ## Ways to Contribute
 
-- **Bug reports** — Found an issue? [Open an issue](https://github.com/Sandler73/Debian-Gaming-Setup-Project/issues/new)
-- **Feature requests** — Have an idea? [Start a discussion](https://github.com/Sandler73/Debian-Gaming-Setup-Project/issues/new)
-- **Code contributions** — Submit a pull request (see below)
-- **Documentation** — Fix typos, improve guides, add examples
-- **Testing** — Test on your distro and report results
+| Contribution | Description | Skill Level |
+|:---|:---|:---:|
+| Bug reports | Report issues via the [bug template](https://github.com/Sandler73/Debian-Gaming-Setup-Project/issues/new?template=bug_report.yml) | Beginner |
+| Documentation | Fix typos, improve guides, add examples | Beginner |
+| Testing | Test on your distro and report results | Beginner |
+| Feature requests | Suggest via the [feature template](https://github.com/Sandler73/Debian-Gaming-Setup-Project/issues/new?template=feature_request.yml) | Beginner |
+| Bug fixes | Fix reported issues | Intermediate |
+| New features | Implement new functionality | Advanced |
+| Security review | Vulnerability assessment and fixes | Advanced |
 
-## Code Contribution Process
-
-### 1. Fork and Clone
+## Quick Start for Contributors
 
 ```bash
-git clone https://github.com/YOUR-USERNAME/Debian-Gaming-Setup-Project.git
+git clone https://github.com/Sandler73/Debian-Gaming-Setup-Project.git
 cd Debian-Gaming-Setup-Project
-pip install pytest pytest-cov pre-commit
-pre-commit install
+make install-dev    # Install pytest, pre-commit
+make check          # Verify all 136 tests pass
 ```
-
-### 2. Create a Branch
-
-```bash
-git checkout -b feature/your-feature-name
-```
-
-### 3. Make Changes
-
-Follow these rules:
-- Read `tasks/general_reminders.md` for governance rules
-- Read `tasks/lessons.md` for known anti-patterns to avoid
-- Consult `tasks/sync_function.md` for code dependencies
-- Follow existing code patterns and naming conventions
-
-### 4. Test
-
-```bash
-make check  # Must pass: lint + 90 tests + security
-```
-
-### 5. Submit PR
-
-- Write a clear description of what changed and why
-- Reference any related issues
-- Ensure all CI checks pass
 
 ## Code Standards
 
-### Python
+See [Development Guide](Development-Guide) for complete details. Key rules:
 
-- Python 3.12+ features are encouraged (StrEnum, walrus, PEP 585/604 type hints)
-- Zero external dependencies — only Python standard library
-- All functions need docstrings
-- Use `run_command()` for subprocess calls — never call `subprocess.run()` directly in install methods
-- Specific exception types — no bare `except:` or broad `except Exception`
-- `encoding='utf-8'` on all text-mode `open()` calls
-- `logging.info("message %s", var)` format (not f-strings in logging)
+- Python 3.12+ features required (StrEnum, slots, PEP 585/604)
+- `%`-formatting for all `logging.*()` calls (never f-strings)
+- No `shell=True`, no `eval()`, no bare `except:`
+- All `open()` calls must specify `encoding`
+- All `os.chown` calls must be in `try/except`
 
-### Security
+## Pull Request Process
 
-- No `shell=True` in subprocess calls
-- No `eval()` or `exec()` in Python
-- No `eval` in embedded bash
-- No hardcoded `/tmp/` paths — use `tempfile.mkdtemp()`
-- No hardcoded credentials, tokens, or API keys
-- Bounded `response.read(MAX_RESPONSE_BYTES)` on all network reads
-- `try/except FileNotFoundError` instead of `if os.path.exists: os.remove`
+1. **Fork** the repository and create a feature branch
+2. **Make changes** following the code standards above
+3. **Run** `make check` — all 136 tests must pass
+4. **Update** tracking files (CHANGELOG, todo.md, sync_function.md)
+5. **Submit** PR using the [PR template](https://github.com/Sandler73/Debian-Gaming-Setup-Project/blob/main/.github/PULL_REQUEST_TEMPLATE.md)
 
-### Documentation
+## Commit Message Format
 
-- Update CHANGELOG.md with every change
-- Update sync_function.md if code structure changes
-- Update FAQ/Usage Guide if user-facing behavior changes
+```
+type(scope): brief description
 
-## Bug Reports
+Longer explanation if needed.
+Refs: #issue-number
+```
 
-Please include:
-- Distribution and version (e.g., Ubuntu 24.04)
-- Python version (`python3 --version`)
-- GPU type (NVIDIA/AMD/Intel/VM)
-- Full error output or log file content
-- Steps to reproduce
-- Script version (`grep SCRIPT_VERSION debian_gaming_setup.py`)
+Types: `fix`, `feat`, `docs`, `test`, `refactor`, `security`, `perf`, `infra`, `chore`
 
-## License
+## Governance Rules
 
-By contributing, you agree that your contributions will be licensed under the MIT License.
+Every change must update 4 tracking files. See [Development Guide](Development-Guide#governance-rules).
+
+## Code of Conduct
+
+All participants must follow the [Code of Conduct](https://github.com/Sandler73/Debian-Gaming-Setup-Project/blob/main/CODE_OF_CONDUCT.md).
+
+## Full Contributing Guide
+
+For comprehensive details including architecture overview, testing requirements, security rules, and review criteria, see the [CONTRIBUTING.md](https://github.com/Sandler73/Debian-Gaming-Setup-Project/blob/main/CONTRIBUTING.md) in the repository root.
