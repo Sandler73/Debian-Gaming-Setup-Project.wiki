@@ -1,124 +1,131 @@
 # Frequently Asked Questions
 
+Quick answers to common questions. For detailed guides, see the linked documentation pages.
+
 ## General
 
-### What does this script do?
-It automates the installation of a complete gaming environment on Debian-based Linux: GPU drivers, gaming platforms (Steam, Lutris, Heroic), compatibility layers (Wine, Proton), performance tools (MangoHud, GameMode), and system optimizations.
+### What is the Debian Gaming Setup Script?
+
+A single-file Python 3.12+ automation tool that configures a complete gaming environment on any Debian-based Linux distribution. It installs GPU drivers, gaming platforms (Steam, Lutris, Heroic), compatibility layers (Wine, GE-Proton), performance tools (GameMode, MangoHud), and communication apps (Discord, OBS) — all with pre-install detection, version checking, and safe rollback.
 
 ### Which distributions are supported?
-All Debian-based distributions including Ubuntu, Linux Mint, Pop!_OS, Debian, Kali, Elementary OS, Zorin OS, and KDE neon. The script uses a 7-step codename resolution chain that handles derivatives automatically.
 
-### Does it require root?
-Yes. Package installation (`apt-get`), driver setup, and system configuration require root privileges. Run with `sudo`.
+Any Debian-based distribution: Ubuntu (22.04, 24.04), Linux Mint (21.x, 22.x, LMDE 6), Debian 12, Pop!_OS, Zorin OS 17, Kali Linux, Elementary OS, KDE neon, and any derivative that provides `/etc/os-release` with `ID_LIKE` containing `debian` or `ubuntu`.
 
-### What Python version do I need?
-Python 3.12 or later. The script uses modern features (StrEnum, dataclass slots, walrus operators) that require 3.12+.
+### Does it require external Python packages?
 
-### Is it safe to run on a production system?
-The script is designed for desktop gaming systems. Use `--dry-run` to preview changes, and `--rollback` is available if you need to undo. That said, always have backups of important data before making system changes.
+No. The script uses only the Python 3.12+ standard library. No pip, no virtualenv, no external dependencies.
+
+### Can I run it multiple times?
+
+Yes. The script detects existing installations and shows current vs available versions. Running it again only installs new components or updates existing ones.
+
+### Is it safe? Can I undo changes?
+
+Yes. Every action is tracked in a rollback manifest. Use `--rollback` to undo the last session, or `--uninstall` to remove all gaming components. Use `--dry-run` to preview changes first.
+
+### Does it work in virtual machines?
+
+Yes. The script auto-detects VMware, VirtualBox, KVM/QEMU, Hyper-V, Xen, and Parallels, and installs appropriate guest tools instead of GPU drivers.
 
 ## Installation
 
-### How long does it take?
-Typically 15-30 minutes depending on internet speed, package count, and GPU driver size.
+### How do I install it?
 
-### Can I choose what to install?
-Yes. Use interactive mode (no flags) for step-by-step choices, or specify exactly what you want with CLI flags like `--steam --lutris --mangohud`.
+```bash
+wget https://raw.githubusercontent.com/Sandler73/Debian-Gaming-Setup-Project/main/debian_gaming_setup.py
+sudo python3 debian_gaming_setup.py
+```
 
-### What are presets?
-Presets are predefined bundles of components: `minimal` (Steam + drivers), `standard` (common gaming stack), `complete` (everything), and `streaming` (optimized for streaming).
+See [Quick Start](Quick-Start) for the full guide.
 
-### Can I run it multiple times?
-Yes. The script detects already-installed components and offers to reinstall or skip them.
+### What are the presets?
 
-### Does it modify my system irreversibly?
-No. The rollback engine records every action. Use `--rollback` to reverse all changes. Preview with `--rollback --dry-run` first.
+Pre-configured component sets: `minimal` (GPU+Steam), `standard` (gaming essentials), `complete` (everything), `streaming` (stream-focused). See [Configuration Reference](Configuration-Reference#presets).
 
-## GPU Drivers
+### Can I install only specific components?
 
-### How does it detect my GPU?
-Three methods: `lspci` for hardware detection, `dpkg -s` for installed driver packages, and `ubuntu-drivers` (Ubuntu-family) or `apt-cache search` (Debian) for available drivers.
+Yes. Use individual flags: `--steam`, `--nvidia`, `--mangohud`, etc. See [Usage Guide](Usage-Guide).
 
-### Will it install the correct NVIDIA driver?
-Yes. The script dynamically detects the recommended driver version — it never hardcodes a driver number.
+### Do I need to reboot after installation?
 
-### I have an AMD GPU — what gets installed?
-Mesa drivers with Vulkan support (`mesa-vulkan-drivers`), including 32-bit compatibility libraries.
+Yes, a reboot is required for GPU drivers to load. The script will tell you at the end.
 
-### I'm in a VM — will it work?
-Yes. The script detects VMware, VirtualBox, KVM/QEMU, Hyper-V, Xen, and Parallels, and installs the appropriate guest tools.
+### What's the difference between --rollback and --uninstall?
+
+`--rollback` undoes only the most recent installation session using the recorded manifest. `--uninstall` scans the entire system for all known gaming components regardless of when they were installed and removes everything.
+
+## GPU & Drivers
+
+### How does GPU detection work?
+
+The script runs `lspci` to identify VGA/3D controllers, cross-references with `glxinfo` (if available), and maps results to NVIDIA, AMD, or Intel. Word-boundary-safe patterns prevent false positives. See [Architecture](Architecture-and-Design#gpu-detection-pipeline).
+
+### My NVIDIA driver isn't working after install
+
+Disable Secure Boot in BIOS, then run `sudo dkms autoinstall && sudo update-initramfs -u && sudo reboot`. See [Troubleshooting](Troubleshooting-Guide#nvidia-driver-not-loading-after-install).
+
+### Can I switch between NVIDIA and AMD drivers?
+
+Yes. Use `--rollback` to undo the current driver, then install the other with `--nvidia` or `--amd`.
 
 ## Performance
 
-### What is the performance launcher?
-`~/launch-game.sh` is a generated bash script that wraps game execution with GameMode (CPU optimization), MangoHud (FPS overlay), and CPU governor tuning. It auto-restores settings when the game exits.
+### What does the performance launcher do?
 
-### What is MangoHud?
-A Vulkan/OpenGL overlay that displays FPS, CPU/GPU usage, temperatures, and frame timing. Enabled via `MANGOHUD=1` environment variable.
+`~/launch-game.sh` wraps games with CPU governor optimization (performance mode), GameMode integration, and MangoHud overlay. See [Launcher Guide](Launcher-Guide).
 
-### What is GameMode?
-A daemon by Feral Interactive that temporarily applies CPU/GPU optimizations while a game is running: governor changes, I/O priority, GPU power state.
+### How do I toggle MangoHud?
+
+Press `Right Shift + F12` (default). Configure in `~/.config/MangoHud/MangoHud.conf`.
+
+### GameMode isn't working
+
+Check: `gamemoded --status`. Install 32-bit library: `sudo apt install libgamemode0:i386`. See [Troubleshooting](Troubleshooting-Guide#gamemode-reports-not-active).
 
 ## Maintenance
 
-### How do I update gaming components?
+### How do I update all gaming software?
+
 ```bash
 sudo python3 debian_gaming_setup.py --update
 ```
 
 ### How do I update the script itself?
+
 ```bash
 sudo python3 debian_gaming_setup.py --self-update
 ```
 
-### How do I undo everything?
-```bash
-# Undo the last installation session
-sudo python3 debian_gaming_setup.py --rollback
-
-# Full removal of ALL gaming components (not just last session)
-sudo python3 debian_gaming_setup.py --uninstall
-```
-
 ### Where are log files?
-`~/gaming_setup_logs/gaming_setup_YYYYMMDD_HHMMSS.log` — a new log file is created for each run.
+
+`~/gaming_setup_logs/gaming_setup_YYYYMMDD_HHMMSS.log` — a new log file per session. State in `installation_state.json`, rollback data in `rollback_manifest.json`.
 
 ## Security
 
-### Does the script use shell=True?
-No. All subprocess calls use list form (`subprocess.run(["cmd", "arg"])`) to prevent command injection.
+### Does the script run as root?
 
-### Does it download and execute scripts?
-Only for Waydroid's repository setup. The downloaded script is validated (shebang check, not HTML) before execution, and temporary files use secure `tempfile.mkdtemp()` directories.
+Yes. Installing system packages and GPU drivers requires root privileges. The script uses `SUDO_USER` to ensure files are owned by your user account, not root.
 
-### Are downloads verified?
-GE-Proton downloads are verified with SHA512 checksums. Self-updates are validated with `py_compile` before replacing the running script.
+### How is security handled?
 
-### Has the script been audited?
-Yes. A comprehensive security audit was conducted for v3.0.0 using OWASP CRG, NIST SP 800-218, and CWE/SANS Top 25 standards. See `tasks/audit_report.md` for the full report.
+No `shell=True`, no `eval()`, bounded network reads, secure temp files, atomic state writes, SHA512 checksum verification, `py_compile` validation before self-update. See [Security Policy](Security-Policy).
 
-## Testing & CI/CD
+### How do I report a security vulnerability?
+
+Use [GitHub Security Advisories](https://github.com/Sandler73/Debian-Gaming-Setup-Project/security/advisories/new) for private reporting.
+
+## Development
 
 ### How do I run the tests?
+
 ```bash
-pip install pytest pytest-cov
-make check  # Or: pytest tests/ -v
+make install-dev
+make test    # 136 tests
 ```
 
-### What do the tests cover?
-90 tests across 3 categories: 42 unit tests (pure functions, enums, dataclasses), 24 integration tests (mocked subprocess and I/O), and 24 security/host-safety tests (static analysis and runtime behavior).
+See [Development Guide](Development-Guide) and [Setup Guide](Setup-Guide).
 
-### Is there a CI/CD pipeline?
-Yes. GitHub Actions runs lint, test (Python 3.12 + 3.13), security scan (Bandit), and automated release on every push and PR.
+### How do I contribute?
 
-## Troubleshooting
-
-### Where do I report bugs?
-[Open an issue on GitHub](https://github.com/Sandler73/Debian-Gaming-Setup-Project/issues/new) with your distro info, Python version, GPU type, and log file content.
-
-### The script crashed — what do I do?
-1. Check the log file: `ls -lt ~/gaming_setup_logs/*.log | head -1`
-2. Look for the error: `grep -i error ~/gaming_setup_logs/gaming_setup_*.log | tail -5`
-3. State is auto-saved on crash — you can resume or rollback safely
-
-See [Troubleshooting Guide](Troubleshooting-Guide) for detailed solutions.
+Fork, branch, make changes, run `make check`, submit PR. See [Contributing](Contributing) and [CONTRIBUTING.md](https://github.com/Sandler73/Debian-Gaming-Setup-Project/blob/main/CONTRIBUTING.md).
