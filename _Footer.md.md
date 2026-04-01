@@ -1,0 +1,4 @@
+---
+[Home](Home) · [Quick Start](Quick-Start) · [Usage Guide](Usage-Guide) · [FAQ](Frequently-Asked-Questions) · [Troubleshooting](Troubleshooting-Guide) · [Security](Security-Policy) · [Contributing](Contributing)
+
+**Debian Gaming Setup Script v3.4.1** · [GitHub](https://github.com/Sandler73/Debian-Gaming-Setup-Project) · MIT License
