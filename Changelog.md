@@ -2,6 +2,46 @@
 
 All notable changes to the Debian Gaming Setup Script. Full details in [docs/CHANGELOG.md](https://github.com/Sandler73/Debian-Gaming-Setup-Project/blob/main/docs/CHANGELOG.md).
 
+## v3.5.0 (2026-03-26)
+
+**LICENSE Expansion, Documentation Accuracy, Version Automation**
+
+- LICENSE expanded to 311 lines (10 sections: warranty, liability, indemnification, user responsibility, authorized use, third-party deps, support, modifications, termination, severability)
+- Fixed README "What's New" frozen at v3.4.2 — now shows all versions through current
+- Fixed inline "update to vX.Y.Z" prose in FAQ/troubleshooting
+- `docs-sync` enhanced to 14 patterns (added inline prose, Makefile version comment)
+- CI/CD file paths corrected for standard GitHub root locations
+
+## v3.4.4 (2026-03-26)
+
+**CI/CD Overhaul & Node 24 Migration**
+
+- All GitHub Actions upgraded to v6 (Node 24 compatible) — eliminates deprecation warnings
+- Added 8th lint check: f-string logging detection
+- Added test count regression guard (blocks if <136 tests)
+- Added subprocess timeout verification (AST-based)
+- Full release workflow: pre-release tests, 3 archive formats, auto-generated release notes
+- Pipeline summary job with GITHUB_STEP_SUMMARY table
+- 8 jobs, 49 steps, 698 lines
+
+## v3.4.3 (2026-03-26)
+
+**CI Fix, Wiki Expansion, Version Automation**
+
+- Fixed CI test failure: `test_install_vm_tools` now properly mocks `shutil.which` and `run_command`
+- Fixed broken CI/CD badge in README (replaced with shields.io static badge)
+- Added wiki: Launcher Guide (~290 lines) and Setup Guide (~310 lines)
+- Added Makefile `version-bump` and `docs-sync` targets for automated version management
+- Expanded wiki Home page with navigation tables and feature overview
+- Updated sidebar with new page links
+
+## v3.4.2 (2026-03-26)
+
+**User-Reported Bug Fixes**
+
+- Fixed GE-Proton checksum verification failing in `--dry-run` mode (file not downloaded but checksum still attempted)
+- Fixed Health Check Summary showing only counts — now lists specific warning/failure details
+
 ## v3.4.1 (2026-03-26)
 
 **Technical Code Quality Audit & Remediation**
@@ -24,7 +64,7 @@ All notable changes to the Debian Gaming Setup Script. Full details in [docs/CHA
 - Pull request template (217 lines, 13 sections, 42 checkboxes)
 - Makefile expanded to 482 lines with 43 targets (7 lint checks, docs validation, security audit, report generation, multi-format packaging)
 - In-code annotations updated: header VERSION corrected, 11 stub docstrings fixed, 6 stale fragments cleaned
-- All documentation comprehensively updated to v3.4.1
+- All documentation comprehensively updated to v3.4.2
 - CONTRIBUTING.md, CODE_OF_CONDUCT.md, MIT LICENSE created
 - CI/CD pipeline expanded with performance and security testing
 
