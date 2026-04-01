@@ -4,7 +4,9 @@
 
 ### 📖 User Guides
 - [Quick Start](Quick-Start)
+- [Setup Guide](Setup-Guide)
 - [Usage Guide](Usage-Guide)
+- [Launcher Guide](Launcher-Guide)
 - [Configuration Reference](Configuration-Reference)
 - [Troubleshooting Guide](Troubleshooting-Guide)
 - [FAQ](Frequently-Asked-Questions)
@@ -20,4 +22,4 @@
 
 ---
 
-**v3.4.1** · [Report Issue](https://github.com/Sandler73/Debian-Gaming-Setup-Project/issues)
+**v3.5.0** · [Report Issue](https://github.com/Sandler73/Debian-Gaming-Setup-Project/issues)
